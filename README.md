@@ -99,21 +99,29 @@ it never records a settlement it did not verify.
 
 ## Testnet funds (no real money anywhere)
 
-- Testnet HSK: HSKChain Testnet Faucet (see
-  https://docs.hskchain.net/docs/Build-on-HashKey-Chain/HSK-Chain-Testnet-Faucet).
+- Testnet HSK: HSKChain Testnet Faucet (https://faucet.hashkeychain.net/faucet) —
+  **claimed 28 Nov 2026, 0.1 tHSK to the deployer** (one claim per address per 24h).
 - Testnet USDC for HSP payments: Circle faucet (https://faucet.circle.com) on Ethereum
   Sepolia → bridge Sepolia USDC to HSK testnet
-  (https://hskchain-testnet.bridge.hskchain.net/).
+  (https://hskchain-testnet.bridge.hskchain.net/). **Not yet claimed — next step.**
 
 ## Deployments
 
 | Network | Contract | Status |
 |---|---|---|
 | Anvil (local, chain 31337) | `0x78220070E62F57D75B0075A59eABFf51a364756B` | E2E verified (see below) |
-| HSK Chain Testnet (133) | — | Blocked: HSP MCP unreachable + no testnet funds (RPC recovered 28 Nov 16:13 WIB; see STATUS.md) |
+| HSK Chain Testnet (133) | `0x78220070E62F57D75B0075A59eABFf51a364756B` | **Deployed 28 Nov 2026** — deploy tx `0xde61b763044f31749dd42630296e87857fff7d48d14154bf3d77348b70733a2f` (block 36,336,310, gas 1,499,714). Real HSP E2E still pending: HSP MCP endpoint down (see STATUS.md) |
 | HSK Chain Mainnet (177) | — | Out of scope for submission (only required if demo-selected / winning) |
 
 ## Verified runs
+
+**Testnet deploy (28 Nov 2026):** `HSPAllowance` deployed on HSK Chain Testnet (chain 133)
+at `0x78220070E62F57D75B0075A59eABFf51a364756B`, deploy tx
+`0xde61b763044f31749dd42630296e87857fff7d48d14154bf3d77348b70733a2f` (block 36,336,310,
+status success, gas 1,499,714, ~1 gwei). Explorer:
+https://testnet-explorer.hskchain.net/address/0x78220070E62F57D75B0075A59eABFf51a364756B.
+Real HSP E2E (grant → invoice → `hsp_create_order` → settle → `recordHspSettlement`)
+still pending: the HSP MCP endpoint returns an empty reply.
 
 **Local E2E on anvil (28 Nov 2026, `scripts/e2e-anvil.sh`):** grant 0 (agent,
 per-payment cap 10 USDC, total cap 25 USDC, 7-day expiry, payee1 + payee2) → invoice

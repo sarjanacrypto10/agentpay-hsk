@@ -1,6 +1,6 @@
 # HSP Agent Allowance — Track 2, HSK Chain Horizon Hackathon · Seoul — STATUS
 
-Last updated: 2026-11-28 ~16:15 WIB (deploy-watch run)
+Last updated: 2026-11-28 ~16:50 WIB (testnet deploy done)
 Work dir: `~/workspace/hsk/agentpay-hsk/`
 Deadline: submissions close **3 Dec 2026 11:00 WIB (04:00 UTC)**. Demo Day 5 Dec Seoul, winners 6 Dec.
 Track 2 prize: 6,000 USDT (1st 3,000 / 2nd 2,000 / 3rd 1,000).
@@ -81,10 +81,24 @@ caps 0.50 USDC/tx + 5.00 USDC/day.
 - [x] Real-adapter fail-closed test — PASSED 28 Nov ~07:35 WIB: MCP client against the
       unreachable QA endpoint → `HSP MCP request timed out after 10000ms`, no order
       created, no settlement recorded, no fake activity.
-- [ ] Testnet deploy + real HSP E2E — BLOCKED on MCP reachability + funds (RPC recovered
-      28 Nov 16:13 WIB; deployer owner balance verified 0 tHSK on-chain 16:13 WIB — faucet
-      not claimed)
-- [x] README + demo.md — DONE 28 Nov ~07:40 WIB
+- [x] Testnet deploy — DONE 28 Nov ~16:49 WIB: `HSPAllowance` deployed on HSK Chain
+      Testnet (chain 133) at `0x78220070E62F57D75B0075A59eABFf51a364756B`, deploy tx
+      `0xde61b763044f31749dd42630296e87857fff7d48d14154bf3d77348b70733a2f` (block
+      36,336,310, status success, gas 1,499,714 @ ~1 gwei, cost ~0.0015 tHSK).
+      Contract code verified on-chain via `cast code`. Deployer balance after deploy:
+      ~0.0985 tHSK.
+- [ ] Real HSP E2E on testnet — BLOCKED on MCP reachability (deploy done; grant/invoice/
+      agent-settle flow waits for the MCP to answer) + testnet USDC not yet claimed
+- [x] DoraHacks registration — DONE 28 Nov ~16:46 WIB: "Congratulations! You have
+      successfully registered for HSK Chain Horizon Hackathon · Seoul." Field 208
+      hackers / 60 builds.
+- [x] GitHub repo — DONE 28 Nov ~16:46 WIB: https://github.com/sarjanacrypto10/agentpay-hsk
+      (public, 1 commit, 788 files, secret scan clean; gh as sarjanacrypto10)
+- [x] Testnet HSK faucet — DONE 28 Nov ~16:46 WIB: 0.1 tHSK claimed via
+      https://faucet.hashkeychain.net/faucet (reCAPTCHA checkbox only, no wallet
+      connect; balance verified on-chain 0.1 tHSK; 1 claim per address per 24h)
+- [x] README + demo.md — DONE 28 Nov ~07:40 WIB (README updated with the testnet
+      deployment 28 Nov ~16:50 WIB)
 
 ## Blockers
 1. **HSP MCP endpoint unreachable from this VM** (timeout at 8/20/30s; final 30s POST retest
@@ -104,18 +118,18 @@ caps 0.50 USDC/tx + 5.00 USDC/day.
    USDC via Circle faucet (Sepolia) → bridge to HSK testnet
    (https://hskchain-testnet.bridge.hskchain.net/). Circle faucet / bridge may need a human
    (captcha / wallet connect). No real money involved anywhere — all testnet.
-   **Verified 28 Nov 16:13 WIB: deployer owner balance is 0 tHSK on-chain — faucet not
-   claimed yet.** (Testnet USDC balance not checked: no HSK testnet USDC contract address
-   published in the repo.)
+   **Update 28 Nov ~16:46 WIB: testnet HSK CLAIMED — 0.1 tHSK, balance verified
+   on-chain (faucet.hashkeychain.net, 1 claim/address/24h).** Testnet USDC still
+   unclaimed: no HSK testnet USDC contract address published in the repo; Circle faucet
+   + bridge is the next funds step (needs Sepolia ETH for bridge gas too).
 
-## Build complete (28 Nov 2026 ~07:40 WIB)
-Everything submittable except a real testnet deployment, which is blocked only by the
-network (blockers 1–2) and not by the build: contract 22/22 tests pass, `tsc` clean,
-local anvil E2E passes, UI tested live end-to-end, real-adapter failure mode verified
-fail-closed, README + demo.md written, no key material in the repo. What the parent
-still needs to do: (a) re-check HSK testnet RPC + HSP MCP reachability and, if up,
-deploy + run the real HSP E2E; (b) get testnet HSK + testnet USDC (faucet/bridge);
-(c) GitHub repo + demo video + DoraHacks submit (mainnet NOT required to submit).
+## Build complete (28 Nov 2026 ~07:40 WIB) — testnet deployed 28 Nov ~16:49 WIB
+Contract deployed on HSK testnet (0x7822…756B, block 36,336,310), 22/22 tests pass,
+`tsc` clean, local anvil E2E passes, UI tested live end-to-end, real-adapter failure
+mode verified fail-closed, README + demo.md written, repo public, DoraHacks registered,
+no key material in the repo. What remains: (a) real HSP E2E — blocked only by the HSP
+MCP endpoint (empty reply) + testnet USDC not yet claimed; (b) demo video; (c) DoraHacks
+submit before 3 Dec 11:00 WIB (mainnet NOT required to submit).
 
 ## Key facts
 - HSP MCP: https://apigw-hackathon-qa.hskchain.net/mcp/hsp — tools hsp_create_order,
