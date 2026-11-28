@@ -1,0 +1,4 @@
+data/
+.e2e-logs/
+node_modules/
+.env*

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HSP Agent Allowance — HSK Chain Horizon · Track 2</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #0b0f14; color: #e6edf3; margin: 0; padding: 24px; max-width: 1100px; margin-inline: auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 10px; border-bottom: 1px solid #26303a; padding-bottom: 6px; }
+  .sub { color: #8b949e; margin: 0 0 16px; }
+  .banner { padding: 12px 14px; border-radius: 8px; margin-bottom: 18px; font-size: 14px; line-height: 1.5; }
+  .banner.mock { background: #3d2b00; border: 1px solid #9e6a03; color: #ffd582; }
+  .banner.real { background: #0a2e1d; border: 1px solid #1f6f43; color: #7ee2a8; }
+  .card { background: #11161d; border: 1px solid #26303a; border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  label { display: block; font-size: 12px; color: #8b949e; margin-bottom: 4px; }
+  input, select { width: 100%; background: #0b0f14; border: 1px solid #30363d; color: #e6edf3; border-radius: 6px; padding: 8px 10px; font-size: 14px; }
+  button { background: #1f6feb; border: 0; color: #fff; border-radius: 6px; padding: 9px 14px; font-size: 14px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.danger { background: #a40e26; }
+  button.ghost { background: #21262d; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #21262d; vertical-align: top; }
+  th { color: #8b949e; font-weight: 600; }
+  .mono { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .pill.settled { background: #0a2e1d; color: #7ee2a8; }
+  .pill.unpaid { background: #3d2b00; color: #ffd582; }
+  .pill.revoked { background: #3d1116; color: #ff9aa5; }
+  .pill.mock { background: #3d2b00; color: #ffd582; }
+  .pill.real { background: #0a2e1d; color: #7ee2a8; }
+  #log { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; background: #0b0f14; border: 1px solid #26303a; border-radius: 8px; padding: 12px; max-height: 320px; overflow: auto; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+  .err { color: #ff9aa5; }
+  a { color: #58a6ff; }
+</style>
+</head>
+<body>
+<h1>HSP Agent Allowance</h1>
+<p class="sub">Agent-to-agent payments on HSP (HashKey Settlement Platform), inside a scoped, capped,
+expiring allowance. HSK Chain Horizon Hackathon · Track 2 — Agent Payments &amp; A2A Settlement.</p>
+<div id="banner" class="banner mock">Loading status…</div>
+
+<h2>Create allowance (owner)</h2>
+<div class="card">
+  <div class="grid">
+    <div><label>Agent address</label><input id="f-agent" placeholder="0x…"></div>
+    <div><label>Per-payment cap (USDC)</label><input id="f-percap" value="10" inputmode="decimal"></div>
+    <div><label>Total cap (USDC)</label><input id="f-totalcap" value="25" inputmode="decimal"></div>
+    <div><label>Expires at</label><input id="f-expiry" type="datetime-local"></div>
+    <div><label>Whitelisted payees (comma-separated addresses)</label><input id="f-payees" placeholder="0x…, 0x…"></div>
+  </div>
+  <p><button id="btn-grant">Create grant</button> <span id="grant-msg"></span></p>
+</div>
+
+<h2>Grants &amp; invoices</h2>
+<div id="grants"><p class="sub">Loading…</p></div>
+<p><button class="ghost" id="btn-refresh">Refresh</button></p>
+
+<h2>Register invoice (owner)</h2>
+<div class="card">
+  <div class="grid">
+    <div><label>Grant id</label><input id="i-grant" value="0" inputmode="numeric"></div>
+    <div><label>Payee address</label><input id="i-payee" placeholder="0x…"></div>
+    <div><label>Amount (USDC)</label><input id="i-amount" value="5" inputmode="decimal"></div>
+    <div><label>Memo</label><input id="i-memo" placeholder="what the receiving agent delivered"></div>
+  </div>
+  <p><button id="btn-invoice">Register invoice</button> <span id="invoice-msg"></span></p>
+</div>
+
+<h2>Activity</h2>
+<div id="log">Loading…</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const short = (s) => s ? s.slice(0, 6) + "…" + s.slice(-4) : "";
+let STATUS = {};
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+async function loadStatus() {
+  STATUS = await api("/api/status");
+  const b = $("banner");
+  if (STATUS.adapter === "mock") {
+    b.className = "banner mock";
+    b.innerHTML = "<b>MOCK HSP adapter active.</b> No real HSP payment is made — orders are simulated locally " +
+      "so the full allowance → order → settle → record flow can be demonstrated. " +
+      "Set <code>HSP_ADAPTER=real</code> to use the HSP MCP server. " +
+      "Allowance contract: <a class='mono' href='" + STATUS.allowanceUrl + "' target='_blank'>" + STATUS.allowance + "</a> · " +
+      "Agent: <span class='mono'>" + STATUS.agent + "</span> · Chain " + STATUS.chainId + ".";
+  } else {
+    b.className = "banner real";
+    b.innerHTML = "<b>REAL HSP MCP adapter active.</b> Orders go to the HSP QA server at " + STATUS.hspMcpUrl +
+      " — reachable: " + STATUS.hspReachable + (STATUS.hspTools?.length ? " · tools: " + STATUS.hspTools.join(", ") : "") + ". " +
+      "Allowance contract: <a class='mono' href='" + STATUS.allowanceUrl + "' target='_blank'>" + STATUS.allowance + "</a> · " +
+      "Agent: <span class='mono'>" + STATUS.agent + "</span> · Chain " + STATUS.chainId + ".";
+  }
+}
+
+async function loadGrants() {
+  const grants = await api("/api/grants");
+  const el = $("grants");
+  if (!grants.length) { el.innerHTML = "<p class='sub'>No grants yet. Create one above.</p>"; return; }
+  el.innerHTML = grants.map((g) => {
+    const invRows = g.invoices.map((inv) => `
+      <tr>
+        <td class="mono">${short(inv.orderId)}</td>
+        <td class="mono">${short(inv.payee)}</td>
+        <td>${inv.amountUsdc} USDC</td>
+        <td>${inv.settled
+          ? `<span class="pill settled">SETTLED</span><br><span class="mono">${inv.hspOrderId}</span>`
+          : `<span class="pill unpaid">UNPAID</span>`}</td>
+        <td>${inv.settled ? "" : `<button data-settle="${g.grantId}:${inv.orderId}">Pay as agent</button>`}</td>
+      </tr>`).join("");
+    return `<div class="card">
+      <b>Grant ${g.grantId}</b>
+      ${g.revoked ? `<span class="pill revoked">REVOKED</span>` : ""}
+      <span class="mono">owner ${short(g.owner)} · agent ${short(g.agent)}</span><br>
+      <span class="sub">per-payment cap ${Number(g.perPaymentCap) / 1e6} USDC · total cap ${Number(g.totalCap) / 1e6} USDC · spent ${Number(g.spent) / 1e6} USDC · remaining ${Number(g.remaining) / 1e6} USDC · expires ${new Date(g.expiresAt * 1000).toLocaleString()}</span><br>
+      <span class="sub">payees: ${g.payees.map((p) => `<span class="mono">${short(p)}</span>`).join(", ")}</span>
+      <table><thead><tr><th>Invoice</th><th>Payee</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>${invRows || `<tr><td colspan="5" class="sub">No invoices yet.</td></tr>`}</tbody></table>
+      <p>${g.revoked ? "" : `<button class="danger" data-revoke="${g.grantId}">Revoke grant</button>`}</p>
+    </div>`;
+  }).join("");
+  el.querySelectorAll("[data-settle]").forEach((btn) => btn.onclick = async () => {
+    const [grantId, orderId] = btn.dataset.settle.split(":");
+    btn.disabled = true;
+    try {
+      const r = await api("/api/settle", { grantId, orderId });
+      alert(r.settled ? ("Settled via HSP order " + r.hspOrderId) : "Not settled — see activity log");
+      await refresh();
+    } catch (e) { alert("Settle failed: " + e.message); btn.disabled = false; }
+  });
+  el.querySelectorAll("[data-revoke]").forEach((btn) => btn.onclick = async () => {
+    if (!confirm("Revoke grant " + btn.dataset.revoke + "? Unpaid invoices under it can never settle.")) return;
+    btn.disabled = true;
+    try { await api("/api/revoke", { grantId: btn.dataset.revoke }); await refresh(); }
+    catch (e) { alert("Revoke failed: " + e.message); btn.disabled = false; }
+  });
+}
+
+async function loadActivity() {
+  const entries = await api("/api/activity");
+  $("log").textContent = entries.length
+    ? entries.map((e) => `${e.ts}  ${e.kind}  ${JSON.stringify(e)}`).join("\n")
+    : "No activity yet.";
+}
+
+async function refresh() { await loadStatus(); await loadGrants(); await loadActivity(); }
+
+$("btn-refresh").onclick = refresh;
+$("btn-grant").onclick = async () => {
+  const msg = $("grant-msg"); msg.textContent = "";
+  try {
+    const r = await api("/api/grants", {
+      agent: $("f-agent").value.trim(),
+      perPaymentCap: $("f-percap").value.trim(),
+      totalCap: $("f-totalcap").value.trim(),
+      expiresAt: $("f-expiry").value,
+      payees: $("f-payees").value.split(",").map((s) => s.trim()).filter(Boolean),
+    });
+    msg.innerHTML = `Grant created — <a href="${r.explorerUrl}" target="_blank">tx ${short(r.txHash)}</a>`;
+    await refresh();
+  } catch (e) { msg.innerHTML = `<span class="err">${e.message}</span>`; }
+};
+$("btn-invoice").onclick = async () => {
+  const msg = $("invoice-msg"); msg.textContent = "";
+  try {
+    const r = await api("/api/invoices", {
+      grantId: $("i-grant").value.trim(),
+      payee: $("i-payee").value.trim(),
+      amount: $("i-amount").value.trim(),
+      memo: $("i-memo").value.trim(),
+    });
+    msg.innerHTML = `Invoice ${short(r.orderId)} registered — <a href="${r.explorerUrl}" target="_blank">tx ${short(r.txHash)}</a>`;
+    await refresh();
+  } catch (e) { msg.innerHTML = `<span class="err">${e.message}</span>`; }
+};
+
+// Prefill the demo values from the test wallets (addresses only — keys never leave the server).
+$("f-agent").value = "0x2E3528865e77F7e7b3D2c11E3046E3dA6d2F2782";
+$("f-payees").value = "0x608DDF373F99c9f3A3b07BB6fF63904f26E4c8f7, 0xc4ac0df3ed0E97A199AE84AE8734458048FD5E1E";
+$("i-payee").value = "0x608DDF373F99c9f3A3b07BB6fF63904f26E4c8f7";
+const d = new Date(Date.now() + 7 * 24 * 3600 * 1000);
+$("f-expiry").value = d.toISOString().slice(0, 16);
+
+refresh();
+setInterval(loadActivity, 10000);
+</script>
+</body>
+</html>
